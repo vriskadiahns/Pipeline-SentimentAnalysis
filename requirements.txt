@@ -1,0 +1,12 @@
+requests
+pandas
+numpy
+scikit-learn
+transformers
+sentencepiece
+sentence-transformers
+torch
+openai
+python-dotenv
+google-generativeai
+groq
