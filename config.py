@@ -5,13 +5,18 @@ load_dotenv()
 
 # API CONFIG
 
-TWITTERAPI_KEY = os.getenv("TWITTERAPI_KEY")
+# For paid search, set X_SEARCH_PROVIDER=blipbird and BLIPBIRD_API_KEY in .env.
+# Results are billed before MAX_TWEETS_PER_POLICY and local deduplication.
+X_SEARCH_PROVIDER = os.getenv("X_SEARCH_PROVIDER", "twitterapi")
+X_KEY_NAME = "BLIPBIRD_API_KEY" if X_SEARCH_PROVIDER == "blipbird" else "TWITTERAPI_KEY"
+TWITTERAPI_KEY = os.getenv(X_KEY_NAME, "").strip()
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
-TWITTER_BASE_URL = (
-    "https://api.twitterapi.io/twitter/tweet/advanced_search"
-)
+TWITTER_BASE_URL = {
+    "twitterapi": "https://api.twitterapi.io/twitter/tweet/advanced_search",
+    "blipbird": "https://api.blipbird.com/twitter/tweet/advanced_search",
+}.get(X_SEARCH_PROVIDER)
 
 POLICY_KEYWORDS = {
     "MBG": [

@@ -9,6 +9,7 @@ import pandas as pd
 
 from config import (
     TWITTERAPI_KEY,
+    X_KEY_NAME,
     TWITTER_BASE_URL,
     POLICY_KEYWORDS,
     MAX_TWEETS_PER_POLICY,
@@ -27,16 +28,20 @@ REQUEST_TIMEOUT = 30
 BETWEEN_KEYWORD_SLEEP = 6
 RAW_RETENTION_DAYS = max(7, COLLECTION_WINDOW_DAYS)
 
-HEADERS = {"X-API-Key": TWITTERAPI_KEY}
 
 
 def fetch_tweets_for_keyword(policy, keyword, max_tweets, day_start, day_end):
+    if not TWITTER_BASE_URL:
+        raise ValueError("X_SEARCH_PROVIDER harus twitterapi atau blipbird")
+    if not TWITTERAPI_KEY:
+        raise ValueError(f"{X_KEY_NAME} belum diatur")
     query = (
         f'"{keyword}" lang:in -filter:retweets '
         f"since_time:{day_start} until_time:{day_end}"
     )
     params = {"query": query, "queryType": "Latest"}
     cursor = None
+    seen_cursors = set()
     collected = []
     rate_limit_hits = 0
 
@@ -46,11 +51,15 @@ def fetch_tweets_for_keyword(policy, keyword, max_tweets, day_start, day_end):
 
         try:
             response = requests.get(
-                TWITTER_BASE_URL, headers=HEADERS, params=params, timeout=REQUEST_TIMEOUT
+                TWITTER_BASE_URL, headers={"X-API-Key": TWITTERAPI_KEY},
+                params=params, timeout=REQUEST_TIMEOUT, allow_redirects=False,
             )
         except requests.RequestException as e:
             print(f"  Request gagal: {e}")
             break
+
+        if response.status_code == 410:
+            raise RuntimeError("Layanan pencarian X sudah dihentikan (410 Gone)")
 
         if response.status_code == 429:
             rate_limit_hits += 1
@@ -93,8 +102,9 @@ def fetch_tweets_for_keyword(policy, keyword, max_tweets, day_start, day_end):
                 break
 
         cursor = data.get("next_cursor")
-        if not cursor or not data.get("has_next_page", True):
+        if not cursor or cursor in seen_cursors or not data.get("has_next_page", True):
             break
+        seen_cursors.add(cursor)
 
         time.sleep(RATE_LIMIT_SLEEP)
 
